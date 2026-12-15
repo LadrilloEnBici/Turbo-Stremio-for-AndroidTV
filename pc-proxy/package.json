@@ -1,0 +1,10 @@
+{
+  "name": "stremio-turbo-proxy",
+  "version": "1.0.0",
+  "description": "Proxy acelerador multi-conexion LAN para Stremio + Torrentio + AllDebrid en Android TV",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-engine.js"
+  }
+}

@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stremio Turbo Proxy — Acelerador AllDebrid</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: #131823;
+      --card2: #192131;
+      --border: #263147;
+      --text: #e8eef8;
+      --muted: #8ea0be;
+      --accent: #6c5ce7;
+      --accent2: #00d2ff;
+      --ok: #2ecc71;
+      --warn: #f39c12;
+      --err: #ff5c72;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #161d30 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: grid; place-items: center;
+      font-size: 22px;
+      box-shadow: 0 6px 20px rgba(108, 92, 231, 0.35);
+    }
+    h1 { margin: 0; font-size: 1.4rem; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border);
+      font-size: 0.82rem; color: var(--muted);
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+    .grid-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .stat-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; color: #fff; }
+    .stat-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      display: flex; align-items: center; gap: 8px;
+    }
+    label { display: block; font-size: 0.84rem; color: var(--muted); margin-bottom: 6px; }
+    input[type="text"], input[type="email"], input[type="password"], input[type="number"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.92rem;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent2); }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 14px; }
+    .inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .inline > input { flex: 1; min-width: 220px; }
+    button, a.btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 0.89rem; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active, a.btn:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), #4f46e5); color: #fff; }
+    .btn-cyan { background: linear-gradient(135deg, #00a8e8, #0077b6); color: #fff; }
+    .btn-ok { background: linear-gradient(135deg, #1ea960, #168049); color: #fff; }
+    .btn-ghost { background: var(--card2); border-color: var(--border); color: var(--text); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 700;
+    }
+    .badge-ok { background: rgba(46, 204, 113, 0.18); color: #7ef2ad; border: 1px solid rgba(46, 204, 113, 0.4); }
+    .badge-cyan { background: rgba(0, 210, 255, 0.14); color: #7ce6ff; border: 1px solid rgba(0, 210, 255, 0.35); }
+    .badge-muted { background: rgba(142, 160, 190, 0.15); color: var(--muted); border: 1px solid var(--border); }
+    .addon-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .addon-item {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .addon-item.active { border-color: var(--ok); background: rgba(46, 204, 113, 0.06); }
+    .addon-title { font-weight: 600; font-size: 0.95rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .addon-url { font-family: Consolas, monospace; font-size: 0.78rem; color: var(--muted); margin-top: 4px; word-break: break-all; }
+    .login-box {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .sync-banner {
+      background: linear-gradient(135deg, rgba(46, 204, 113, 0.12), rgba(0, 210, 255, 0.08));
+      border: 1px solid rgba(46, 204, 113, 0.4);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .install-box {
+      background: var(--bg);
+      border: 1px dashed var(--accent2);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .mono { font-family: Consolas, 'Cascadia Code', monospace; font-size: 0.9rem; word-break: break-all; color: var(--accent2); }
+    .msg {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      display: none;
+    }
+    .msg.ok { display: block; background: rgba(46, 204, 113, 0.12); border: 1px solid rgba(46, 204, 113, 0.4); color: #8ff0b7; }
+    .msg.err { display: block; background: rgba(255, 92, 114, 0.12); border: 1px solid rgba(255, 92, 114, 0.4); color: #ff99a8; }
+    .msg.info { display: block; background: rgba(0, 210, 255, 0.1); border: 1px solid rgba(0, 210, 255, 0.35); color: #9be8ff; }
+    details { margin-top: 14px; }
+    summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.86rem;
+      user-select: none;
+      padding: 4px 0;
+    }
+    summary:hover { color: var(--text); }
+    .session-item {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-top: 10px;
+    }
+    .session-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-weight: 600; font-size: 0.92rem; }
+    .session-meta { color: var(--muted); font-size: 0.82rem; margin-top: 6px; display: flex; gap: 16px; flex-wrap: wrap; }
+    .bar { height: 6px; border-radius: 999px; background: #0c1018; overflow: hidden; margin-top: 8px; }
+    .bar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.4s ease; }
+    .steps { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.87rem; line-height: 1.55; }
+    .steps strong { color: var(--text); }
+    .bench-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
+    .bench-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">⚡</div>
+        <div>
+          <h1>Stremio Turbo Proxy</h1>
+          <div class="sub">Acelerador Multi-Conexión LAN para Torrentio + AllDebrid (Android TV)</div>
+        </div>
+      </div>
+      <div class="pill" id="statusPill">
+        <span class="dot warn" id="statusDot"></span>
+        <span id="statusText">Cargando...</span>
+      </div>
+    </header>
+
+    <div class="grid-stats">
+      <div class="stat">
+        <div class="stat-label">Descarga AllDebrid</div>
+        <div class="stat-val" id="stDownMbps">0.0 Mbps</div>
+        <div class="stat-sub" id="stDownMBps">0.00 MB/s</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Envío al Android TV</div>
+        <div class="stat-val" id="stUpMbps">0.0 Mbps</div>
+        <div class="stat-sub" id="stUpMBps">0.00 MB/s</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Conexiones Paralelas</div>
+        <div class="stat-val" id="stConns">0 / 12</div>
+        <div class="stat-sub" id="stRam">RAM proceso: 0 MB</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Buffer en RAM</div>
+        <div class="stat-val" id="stBuf">0.0 MB</div>
+        <div class="stat-sub" id="stTotal">Total bajado: 0.000 GB</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>1. Importar tu Torrentio + AllDebrid desde Stremio</h2>
+      <div class="inline">
+        <button class="btn-primary" id="btnDetect">🔍 Detectar de mi Stremio instalado</button>
+        <button class="btn-ghost" id="btnToggleLogin">🔑 Importar con cuenta de Stremio</button>
+      </div>
+
+      <div id="detectMsg" class="msg"></div>
+
+      <div id="loginBox" class="login-box">
+        <div class="sub" style="margin-bottom:10px;">
+          Si Stremio no está logueado en esta PC, iniciá sesión acá para leer tus addons directo de tu cuenta (<strong>tu contraseña nunca se guarda</strong>).
+        </div>
+        <div class="row" style="margin-top:0;">
+          <div>
+            <label for="stEmail">Email de Stremio</label>
+            <input id="stEmail" type="email" placeholder="tu@email.com" />
+          </div>
+          <div>
+            <label for="stPass">Contraseña de Stremio</label>
+            <input id="stPass" type="password" placeholder="••••••••" />
+          </div>
+        </div>
+        <div class="inline" style="margin-top:10px;">
+          <button class="btn-cyan" id="btnLogin">Conectar y leer mis addons</button>
+        </div>
+      </div>
+
+      <div id="addonList" class="addon-list"></div>
+
+      <details id="advancedDetails">
+        <summary>⚙️ Ajustes avanzados (URL manual, conexiones paralelas, buffer RAM e IP LAN)</summary>
+        <div style="margin-top:12px;">
+          <label for="upstreamUrl">URL del manifest de Torrentio + AllDebrid (opcional si ya lo detectó arriba)</label>
+          <div class="inline">
+            <input id="upstreamUrl" type="text" placeholder="https://torrentio.strem.fun/...alldebrid=.../manifest.json" />
+            <button class="btn-ghost" id="btnTestManifest">Probar</button>
+          </div>
+
+          <div class="row">
+            <div>
+              <label for="publicHost">IP LAN de esta PC (para el Android TV)</label>
+              <select id="publicHostSelect"></select>
+              <input id="publicHost" type="text" placeholder="Auto-detectar" style="margin-top:6px;" />
+            </div>
+            <div>
+              <label for="connections">Conexiones paralelas (hilos HTTP)</label>
+              <input id="connections" type="number" min="2" max="32" value="12" />
+              <div class="sub">Para 650 Mbps: 12 a 16 hilos es ideal.</div>
+            </div>
+            <div>
+              <label for="bufferSizeMB">Buffer adelantado en RAM (MB)</label>
+              <input id="bufferSizeMB" type="number" min="64" max="2048" step="32" value="256" />
+              <div class="sub">Colchón anti-cortes (256–512 MB).</div>
+            </div>
+            <div>
+              <label for="chunkSizeMB">Tamaño de bloque (MB)</label>
+              <input id="chunkSizeMB" type="number" min="1" max="8" value="2" />
+              <div class="sub">2 MB arranca rápido y mantiene tope.</div>
+            </div>
+          </div>
+
+          <div class="inline" style="margin-top:14px;">
+            <button class="btn-primary" id="btnSave">Guardar ajustes</button>
+          </div>
+          <div id="cfgMsg" class="msg"></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>2. Enviar al Android TV</h2>
+
+      <div id="syncBanner" class="sync-banner">
+        <div>
+          <div style="font-weight:700;">🚀 Cuenta de Stremio detectada <span id="syncEmail" class="sub"></span></div>
+          <div class="sub">Agregá <strong>⚡ Turbo Torrentio</strong> directo a tu cuenta en 1 clic sin tocar tus otros addons (se sincroniza solo al TV).</div>
+        </div>
+        <button class="btn-ok" id="btnSyncInstall">Instalar directo en mi cuenta</button>
+      </div>
+      <div id="syncMsg" class="msg"></div>
+
+      <div class="install-box">
+        <div>
+          <div class="sub" style="margin-bottom:4px;">O instalá manualmente con esta URL de red local:</div>
+          <div class="mono" id="manifestOut">http://...</div>
+        </div>
+        <div class="inline">
+          <button class="btn-ghost" id="btnCopy">Copiar URL</button>
+          <a class="btn btn-cyan" id="btnInstallDesktop" href="#">Abrir en Stremio PC</a>
+        </div>
+      </div>
+
+      <ol class="steps">
+        <li>Si aún no lo hiciste, ejecutá <strong>abrir-firewall.bat</strong> (clic derecho → <em>Ejecutar como administrador</em>, una sola vez).</li>
+        <li>Tocá <strong>Instalar directo en mi cuenta</strong> (arriba) o <strong>Abrir en Stremio PC</strong>.</li>
+        <li>En tu <strong>Android TV</strong>, abrí Stremio (o tocá <em>Sincronizar Addons</em> en Ajustes) y elegí cualquier enlace con <strong>⚡</strong>.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>3. Streams activos ahora</h2>
+      <div id="sessionsWrap" class="sub">Ningún stream reproduciéndose en este momento. Cuando pongas Play en un enlace ⚡ desde tu Android TV, verás la velocidad y el buffer acá en tiempo real.</div>
+    </div>
+
+    <div class="card">
+      <h2>4. Test de velocidad (1 conexión vs Multi-conexión)</h2>
+      <label for="benchUrl">Pegá un enlace directo de AllDebrid (o cualquier archivo HTTPS grande) para medir la aceleración real</label>
+      <div class="inline">
+        <input id="benchUrl" type="text" placeholder="https://...alldebrid.com/dl/..." />
+        <button class="btn-primary" id="btnBench">Ejecutar Benchmark (32 MB)</button>
+      </div>
+      <div id="benchMsg" class="msg"></div>
+      <div id="benchResult" style="display:none;"></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let currentManifestUrl = '';
+
+    function showMsg(el, type, text) {
+      el.className = 'msg ' + type;
+      el.textContent = text;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function updateInstallLinks(manifestUrl, deepLink) {
+      currentManifestUrl = manifestUrl;
+      $('manifestOut').textContent = manifestUrl;
+      if (deepLink) $('btnInstallDesktop').href = deepLink;
+    }
+
+    function updateSyncBanner(connected, email) {
+      const banner = $('syncBanner');
+      if (connected) {
+        banner.style.display = 'flex';
+        $('syncEmail').textContent = email ? `(${email})` : '';
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+
+    function renderAddonList(addons) {
+      const list = $('addonList');
+      if (!addons || addons.length === 0) {
+        list.innerHTML = '';
+        return;
+      }
+
+      list.innerHTML = addons.map((a) => {
+        const debridBadge = a.debrid
+          ? `<span class="badge badge-ok">${escapeHtml(a.debrid.label)} ✓</span>`
+          : `<span class="badge badge-muted">Sin Debrid detectado</span>`;
+        const srcBadge = a.source === 'stremio-account'
+          ? `<span class="badge badge-cyan">Cuenta Stremio</span>`
+          : `<span class="badge badge-muted">Local</span>`;
+
+        const actionBtn = a.isCurrent
+          ? `<span class="badge badge-ok" style="padding:7px 12px;font-size:0.84rem;">✓ Activo</span>`
+          : `<button class="btn-ok btn-select-addon" data-index="${a.index}">Usar este addon</button>`;
+
+        return `
+          <div class="addon-item ${a.isCurrent ? 'active' : ''}">
+            <div style="flex:1;min-width:240px;">
+              <div class="addon-title">
+                <span>${escapeHtml(a.name)}</span>
+                ${debridBadge}
+                ${srcBadge}
+              </div>
+              <div class="addon-url">${escapeHtml(a.maskedUrl)}</div>
+            </div>
+            <div>${actionBtn}</div>
+          </div>`;
+      }).join('');
+
+      list.querySelectorAll('.btn-select-addon').forEach((btn) => {
+        btn.onclick = () => selectDetectedAddon(parseInt(btn.dataset.index, 10));
+      });
+    }
+
+    async function selectDetectedAddon(index) {
+      const msg = $('detectMsg');
+      try {
+        const res = await fetch('/api/stremio/select', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ index }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo seleccionar');
+        updateInstallLinks(data.manifestUrl, data.stremioDeepLink);
+        showMsg(msg, 'ok', `¡Listo! Ahora el proxy acelera "${data.selected.name}"${data.selected.debrid ? ' (' + data.selected.debrid.label + ')' : ''}.`);
+        await loadConfig();
+        await runDetect(false, true);
+      } catch (e) {
+        showMsg(msg, 'err', e.message);
+      }
+    }
+
+    async function runDetect(autoApply = false, quiet = false) {
+      const msg = $('detectMsg');
+      if (!quiet) showMsg(msg, 'info', 'Buscando tu instalación local de Stremio y addons Debrid...');
+      $('btnDetect').disabled = true;
+
+      try {
+        const res = await fetch(`/api/stremio/detect?autoApply=${autoApply ? '1' : '0'}`);
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error escaneando');
+
+        updateSyncBanner(data.authDetected, data.authEmail);
+        renderAddonList(data.addons);
+
+        if (data.addons.length > 0) {
+          const active = data.addons.find((a) => a.isCurrent);
+          if (!quiet) {
+            if (active) {
+              showMsg(
+                msg,
+                'ok',
+                `¡Configurado automáticamente desde tu Stremio! Activo: ${active.name}${active.debrid ? ' (' + active.debrid.label + ')' : ''}.`
+              );
+            } else {
+              showMsg(
+                msg,
+                'ok',
+                `Se encontraron ${data.addons.length} addon(s) en tu Stremio instalado. Elegí cuál acelerar abajo.`
+              );
+            }
+          }
+          if (autoApply && active) {
+            await loadConfig();
+          }
+        } else if (!quiet) {
+          showMsg(
+            msg,
+            'info',
+            `No se encontraron addons en los archivos locales de Stremio (${data.scannedFiles} archivos revisados). Tocá "Importar con cuenta de Stremio" para traerlos en 1 paso.`
+          );
+          $('loginBox').style.display = 'block';
+        }
+      } catch (e) {
+        if (!quiet) showMsg(msg, 'err', 'Error al detectar: ' + e.message);
+      } finally {
+        $('btnDetect').disabled = false;
+      }
+    }
+
+    async function loadConfig() {
+      const res = await fetch('/api/config');
+      const data = await res.json();
+      const cfg = data.config;
+
+      $('upstreamUrl').value = cfg.upstreamManifestUrl || '';
+      $('connections').value = cfg.connections;
+      $('bufferSizeMB').value = cfg.bufferSizeMB;
+      $('chunkSizeMB').value = cfg.chunkSizeMB;
+      $('publicHost').value = cfg.publicHost || '';
+
+      updateSyncBanner(data.stremioAuthConnected, data.stremioAuthEmail);
+
+      const sel = $('publicHostSelect');
+      sel.innerHTML = '';
+      const autoOpt = document.createElement('option');
+      autoOpt.value = '';
+      autoOpt.textContent = `Auto (${data.effectiveHost})`;
+      sel.appendChild(autoOpt);
+
+      for (const ip of data.lanIPs) {
+        const opt = document.createElement('option');
+        opt.value = ip.address;
+        opt.textContent = `${ip.address} — ${ip.name}${ip.isVirtual ? ' (virtual)' : ''}`;
+        if (cfg.publicHost === ip.address) opt.selected = true;
+        sel.appendChild(opt);
+      }
+
+      sel.onchange = () => {
+        $('publicHost').value = sel.value;
+      };
+
+      updateInstallLinks(data.manifestUrl, data.stremioDeepLink);
+    }
+
+    $('btnDetect').onclick = () => runDetect(true, false);
+
+    $('btnToggleLogin').onclick = () => {
+      const box = $('loginBox');
+      box.style.display = box.style.display === 'block' ? 'none' : 'block';
+    };
+
+    $('btnLogin').onclick = async () => {
+      const msg = $('detectMsg');
+      const email = $('stEmail').value.trim();
+      const password = $('stPass').value;
+      if (!email || !password) return showMsg(msg, 'err', 'Ingresá tu email y contraseña de Stremio.');
+
+      $('btnLogin').disabled = true;
+      showMsg(msg, 'info', 'Conectando con tu cuenta de Stremio...');
+
+      try {
+        const res = await fetch('/api/stremio/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error iniciando sesión');
+
+        $('stPass').value = '';
+        $('loginBox').style.display = 'none';
+        updateSyncBanner(true, data.authEmail);
+        renderAddonList(data.addons);
+
+        if (data.addons.length === 0) {
+          showMsg(msg, 'info', 'Sesión iniciada, pero no se encontraron addons de streaming (Torrentio/Debrid) en tu cuenta.');
+        } else {
+          showMsg(msg, 'ok', `¡Conectado como ${data.authEmail}! Elegí tu Torrentio + AllDebrid abajo.`);
+        }
+      } catch (e) {
+        showMsg(msg, 'err', e.message);
+      } finally {
+        $('btnLogin').disabled = false;
+      }
+    };
+
+    $('btnSyncInstall').onclick = async () => {
+      const msg = $('syncMsg');
+      $('btnSyncInstall').disabled = true;
+      showMsg(msg, 'info', 'Sincronizando ⚡ Turbo Torrentio en tu cuenta de Stremio...');
+      try {
+        const res = await fetch('/api/stremio/sync-install', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo sincronizar');
+        showMsg(
+          msg,
+          'ok',
+          `¡Instalado en tu cuenta (${data.addonName})! Abrí Stremio en tu Android TV (o tocá Sincronizar Addons) y ya vas a ver los enlaces ⚡.`
+        );
+      } catch (e) {
+        showMsg(msg, 'err', e.message);
+      } finally {
+        $('btnSyncInstall').disabled = false;
+      }
+    };
+
+    $('btnSave').onclick = async () => {
+      const msg = $('cfgMsg');
+      try {
+        const payload = {
+          upstreamManifestUrl: $('upstreamUrl').value.trim(),
+          publicHost: $('publicHost').value.trim(),
+          connections: parseInt($('connections').value, 10),
+          bufferSizeMB: parseInt($('bufferSizeMB').value, 10),
+          chunkSizeMB: parseInt($('chunkSizeMB').value, 10),
+        };
+        const res = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error guardando');
+        updateInstallLinks(data.manifestUrl, data.stremioDeepLink);
+        showMsg(msg, 'ok', 'Ajustes guardados correctamente.');
+      } catch (e) {
+        showMsg(msg, 'err', e.message);
+      }
+    };
+
+    $('btnTestManifest').onclick = async () => {
+      const msg = $('cfgMsg');
+      showMsg(msg, 'info', 'Probando conexión con Torrentio...');
+      try {
+        const res = await fetch('/api/test-manifest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: $('upstreamUrl').value.trim() }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo leer el manifest');
+        showMsg(msg, 'ok', `¡Conectado! Addon detectado: "${data.name}" v${data.version}`);
+      } catch (e) {
+        showMsg(msg, 'err', 'Error: ' + e.message);
+      }
+    };
+
+    $('btnCopy').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(currentManifestUrl);
+        $('btnCopy').textContent = '¡Copiado!';
+        setTimeout(() => ($('btnCopy').textContent = 'Copiar URL'), 1500);
+      } catch (_) {
+        prompt('Copiá esta URL:', currentManifestUrl);
+      }
+    };
+
+    $('btnBench').onclick = async () => {
+      const msg = $('benchMsg');
+      const out = $('benchResult');
+      const url = $('benchUrl').value.trim();
+      if (!url) return showMsg(msg, 'err', 'Pegá un enlace HTTPS directo primero.');
+
+      $('btnBench').disabled = true;
+      out.style.display = 'none';
+      showMsg(msg, 'info', 'Descargando 32 MB con 1 conexión y luego con múltiples conexiones en paralelo...');
+
+      try {
+        const res = await fetch('/api/benchmark', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url,
+            connections: parseInt($('connections').value, 10) || 12,
+            sampleMB: 32,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Error en benchmark');
+
+        const r = data.result;
+        showMsg(msg, 'ok', `Servidor: ${r.finalUrlHost} — Aceleración lograda: ${r.speedup}x`);
+        out.style.display = 'block';
+        out.innerHTML = `
+          <div class="bench-grid">
+            <div class="bench-box">
+              <div class="stat-label">1 Conexión (Stremio normal)</div>
+              <div class="stat-val" style="font-size:1.3rem;">${r.single.mbps} Mbps</div>
+              <div class="stat-sub">${r.single.mBps} MB/s (${r.single.elapsedSec}s)</div>
+            </div>
+            <div class="bench-box" style="border-color:var(--accent2);">
+              <div class="stat-label">${r.multi.connections} Conexiones (Turbo Proxy)</div>
+              <div class="stat-val" style="font-size:1.3rem;color:var(--accent2);">${r.multi.mbps} Mbps</div>
+              <div class="stat-sub">${r.multi.mBps} MB/s (${r.multi.elapsedSec}s)</div>
+            </div>
+            <div class="bench-box">
+              <div class="stat-label">Mejora</div>
+              <div class="stat-val" style="font-size:1.3rem;color:var(--ok);">${r.speedup}x</div>
+              <div class="stat-sub">Muestra: ${r.testedMB} MB</div>
+            </div>
+          </div>`;
+      } catch (e) {
+        showMsg(msg, 'err', 'Error: ' + e.message);
+      } finally {
+        $('btnBench').disabled = false;
+      }
+    };
+
+    async function pollStats() {
+      try {
+        const res = await fetch('/api/stats');
+        const s = await res.json();
+
+        $('stDownMbps').textContent = `${s.downMbps} Mbps`;
+        $('stDownMBps').textContent = `${s.downMBps} MB/s`;
+        $('stUpMbps').textContent = `${s.upMbps} Mbps`;
+        $('stUpMBps').textContent = `${s.upMBps} MB/s`;
+        $('stConns').textContent = `${s.activeConnections} / ${s.connectionsLimit}`;
+        $('stRam').textContent = `RAM proceso: ${s.ramMB} MB`;
+        $('stBuf').textContent = `${s.totalBufferedMB} MB`;
+        $('stTotal').textContent = `Total bajado: ${s.totalDownloadedGB} GB`;
+
+        const dot = $('statusDot');
+        const txt = $('statusText');
+        if (s.configured) {
+          dot.className = 'dot';
+          txt.textContent = s.sessions.length > 0 ? `Transmitiendo (${s.sessions.length})` : 'Listo y escuchando';
+        } else {
+          dot.className = 'dot warn';
+          txt.textContent = 'Falta seleccionar addon';
+        }
+
+        const wrap = $('sessionsWrap');
+        if (!s.sessions || s.sessions.length === 0) {
+          wrap.innerHTML = 'Ningún stream reproduciéndose en este momento. Cuando pongas Play en un enlace ⚡ desde tu Android TV, verás la velocidad y el buffer acá en tiempo real.';
+        } else {
+          wrap.innerHTML = s.sessions.map((item) => {
+            const sizeGB = (item.totalSize / (1024 ** 3)).toFixed(2);
+            return `
+              <div class="session-item">
+                <div class="session-top">
+                  <span>🎬 ${escapeHtml(item.title)}</span>
+                  <span>${item.progressPct}% de ${sizeGB} GB</span>
+                </div>
+                <div class="session-meta">
+                  <span>⬇ ${item.downMbps} Mbps (${item.downMBps} MB/s)</span>
+                  <span>📺 TV: ${item.upMbps} Mbps</span>
+                  <span>🔗 ${item.activeConnections} hilos</span>
+                  <span>📦 Buffer adelante: ${item.bufferedAheadMB} MB</span>
+                </div>
+                <div class="bar"><div style="width:${Math.min(100, item.progressPct)}%"></div></div>
+              </div>`;
+          }).join('');
+        }
+      } catch (_) {
+        $('statusDot').className = 'dot warn';
+        $('statusText').textContent = 'Sin conexión con el servidor';
+      }
+    }
+
+    (async () => {
+      await loadConfig();
+      await runDetect(true, false);
+      pollStats();
+      setInterval(pollStats, 1000);
+    })();
+  </script>
+</body>
+</html>

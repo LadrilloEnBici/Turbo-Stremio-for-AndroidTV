@@ -1,0 +1,12 @@
+# Secrets & runtime state (never commit API keys or signing keys)
+config.json
+tokens.json
+*.keystore
+*.jks
+*.idsig
+
+# Build outputs
+android-tv-apk/build/
+node_modules/
+.DS_Store
+Thumbs.db
