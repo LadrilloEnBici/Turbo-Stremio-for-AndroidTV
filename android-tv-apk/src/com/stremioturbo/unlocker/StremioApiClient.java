@@ -9,6 +9,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
 
 public class StremioApiClient {
 
@@ -26,11 +27,13 @@ public class StremioApiClient {
 
         public String softLimitMBpsStr() {
             if (btDownloadSpeedSoftLimit < 0) return "--";
+            if (btDownloadSpeedSoftLimit == 0) return "Sin tope (0)";
             return String.format("%.1f MB/s", btDownloadSpeedSoftLimit / 1048576.0);
         }
 
         public String hardLimitMBpsStr() {
             if (btDownloadSpeedHardLimit < 0) return "--";
+            if (btDownloadSpeedHardLimit == 0) return "Sin tope (0)";
             double mbps = (btDownloadSpeedHardLimit * 8.0) / 1000000.0;
             return String.format("%.1f MB/s (%.0f Mbps)", btDownloadSpeedHardLimit / 1048576.0, mbps);
         }
@@ -40,43 +43,64 @@ public class StremioApiClient {
             if (cacheSize == 0) return "Sin cache (0 GB)";
             return String.format("%.1f GB", cacheSize / 1073741824.0);
         }
+
+        public boolean matchesTarget(int targetConns, long targetSoft, long targetHard) {
+            return btMaxConnections == targetConns
+                    && btDownloadSpeedSoftLimit == targetSoft
+                    && btDownloadSpeedHardLimit == targetHard;
+        }
+    }
+
+    public static class LiveStats {
+        public int activeTorrents = 0;
+        public double downloadMBps = 0.0;
+        public int connectedPeers = 0;
+        public int swarmPeers = 0;
+        public String streamName = "";
     }
 
     public static SettingsSnapshot fetchSettings(String baseUrl) throws Exception {
         String urlStr = trimTrailingSlash(baseUrl) + "/settings";
-        HttpURLConnection conn = null;
+        String body = httpGet(urlStr, 2500, 3500);
+        JSONObject root = new JSONObject(body);
+        JSONObject vals = root.has("values") && root.optJSONObject("values") != null
+                ? root.getJSONObject("values")
+                : root;
+
+        SettingsSnapshot snap = new SettingsSnapshot();
+        snap.serverVersion = vals.optString("serverVersion", root.optString("serverVersion", ""));
+        snap.btMaxConnections = vals.optInt("btMaxConnections", -1);
+        snap.btDownloadSpeedSoftLimit = vals.optLong("btDownloadSpeedSoftLimit", -1);
+        snap.btDownloadSpeedHardLimit = vals.optLong("btDownloadSpeedHardLimit", -1);
+        snap.btMinPeersForStable = vals.optInt("btMinPeersForStable", -1);
+        snap.btHandshakeTimeout = vals.optInt("btHandshakeTimeout", -1);
+        snap.btRequestTimeout = vals.optInt("btRequestTimeout", -1);
+        snap.cacheSize = vals.optLong("cacheSize", -1);
+        return snap;
+    }
+
+    public static LiveStats fetchLiveStats(String baseUrl) {
+        LiveStats st = new LiveStats();
         try {
-            URL url = new URL(urlStr);
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("GET");
-            conn.setConnectTimeout(2500);
-            conn.setReadTimeout(3500);
-            conn.setRequestProperty("Accept", "application/json");
-
-            int code = conn.getResponseCode();
-            if (code < 200 || code >= 300) {
-                throw new Exception("HTTP " + code);
-            }
-
-            String body = readStream(conn.getInputStream());
+            String body = httpGet(trimTrailingSlash(baseUrl) + "/stats.json", 1500, 2000);
             JSONObject root = new JSONObject(body);
-            JSONObject vals = root.has("values") && root.optJSONObject("values") != null
-                    ? root.getJSONObject("values")
-                    : root;
-
-            SettingsSnapshot snap = new SettingsSnapshot();
-            snap.serverVersion = vals.optString("serverVersion", root.optString("serverVersion", ""));
-            snap.btMaxConnections = vals.optInt("btMaxConnections", -1);
-            snap.btDownloadSpeedSoftLimit = vals.optLong("btDownloadSpeedSoftLimit", -1);
-            snap.btDownloadSpeedHardLimit = vals.optLong("btDownloadSpeedHardLimit", -1);
-            snap.btMinPeersForStable = vals.optInt("btMinPeersForStable", -1);
-            snap.btHandshakeTimeout = vals.optInt("btHandshakeTimeout", -1);
-            snap.btRequestTimeout = vals.optInt("btRequestTimeout", -1);
-            snap.cacheSize = vals.optLong("cacheSize", -1);
-            return snap;
-        } finally {
-            if (conn != null) conn.disconnect();
+            Iterator<String> keys = root.keys();
+            while (keys.hasNext()) {
+                String k = keys.next();
+                JSONObject item = root.optJSONObject(k);
+                if (item == null) continue;
+                st.activeTorrents++;
+                double spd = item.optDouble("downloadSpeed", 0.0) / 1048576.0;
+                st.downloadMBps += spd;
+                st.connectedPeers += item.optInt("peers", 0);
+                st.swarmPeers += item.optInt("queued", 0) + item.optInt("peers", 0);
+                if (st.streamName.isEmpty()) {
+                    st.streamName = item.optString("name", "");
+                }
+            }
+        } catch (Exception ignored) {
         }
+        return st;
     }
 
     public static SettingsSnapshot applySettings(
@@ -126,7 +150,6 @@ public class StremioApiClient {
                 } catch (Exception ignored) {}
                 throw new Exception("HTTP " + code + (err.isEmpty() ? "" : ": " + err));
             }
-            // Drain response
             try {
                 readStream(conn.getInputStream());
             } catch (Exception ignored) {}
@@ -134,8 +157,27 @@ public class StremioApiClient {
             if (conn != null) conn.disconnect();
         }
 
-        // Read back to verify Stremio applied the values
         return fetchSettings(baseUrl);
+    }
+
+    private static String httpGet(String urlStr, int connectMs, int readMs) throws Exception {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(connectMs);
+            conn.setReadTimeout(readMs);
+            conn.setRequestProperty("Accept", "application/json");
+
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) {
+                throw new Exception("HTTP " + code);
+            }
+            return readStream(conn.getInputStream());
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private static String readStream(InputStream is) throws Exception {
